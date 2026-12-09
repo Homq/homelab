@@ -1,0 +1,87 @@
+# ============================================================
+#  Homelab repo .gitignore
+#  Safety net: only clean files are copied in by hand, but this
+#  blocks the usual ways secrets leak onto GitHub.
+# ============================================================
+
+# --- Environment / secret files ---
+.env
+.env.*
+*.env
+**/.env
+**/.env.*
+
+# --- ...but DO publish the templates ---
+!.env.example
+!**/.env.example
+
+# --- Standalone secret files ---
+.nextcloud-db-password
+.restic-password
+.b2-credentials
+*secret*
+*secrets*
+secrets/
+.secrets/
+cloudflare.ini
+
+# --- Keys & certificates ---
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.gpg
+*.asc
+id_rsa*
+id_ed25519*
+*.ppk
+
+# --- Tailscale node identity ---
+tailscale-state/
+**/tailscale-state/
+*.tsstate
+
+# --- Backups & database dumps ---
+backups/
+**/db-backup/
+*-backup/
+**/*-backup/
+*.sql
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.dump
+
+# --- Pi-hole / dnsmasq runtime data ---
+etc-pihole/
+**/etc-pihole/
+etc-dnsmasq.d/
+**/etc-dnsmasq.d/
+pihole-FTL.db*
+*.log
+
+# --- Runtime data directories ---
+**/data/
+**/letsencrypt/
+nginx-proxy-manager/docker/
+nextcloud-data/
+**/nextcloud-core/
+
+# --- Rollback snapshots & editor leftovers ---
+*.pre-update
+*.bak
+*.backup
+*~
+*.swp
+*.swo
+
+# --- OS / tooling noise ---
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.idea/
+.vscode/
