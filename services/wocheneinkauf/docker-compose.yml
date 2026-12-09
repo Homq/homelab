@@ -1,0 +1,86 @@
+# Deployment on the target host: pulls the image built by CI from the
+# GitLab container registry (public, no login), no local build.
+#
+#   cp .env.example .env   # set TAG, operator/contact (privacy notice), URLs
+#   mkdir -p data && sudo chown 65532:65532 data   # the server is not root
+#   docker compose pull && docker compose up -d
+#
+# Update: set TAG in .env, then pull + up -d again.
+services:
+  wocheneinkauf:
+    # Prerelease tags (X.Y.Z-alpha.N) never move :latest - pin the tag.
+    # :latest = newest stable release, :edge = main.
+    image: registry.gitlab.com/wocheneinkauf/api:${TAG:-latest}
+    container_name: wocheneinkauf
+    # Behind a reverse proxy on this host, publish on localhost only:
+    # "127.0.0.1:8080:8080" (see README "Reverse proxy").
+    environment:
+      # Every variable is passed as ${VAR:-}: empty = the server's default.
+      # Explanations and examples: .env.example / README "Configuration".
+      # Privacy notice (on by default): name + contact of whoever runs the
+      # server are then required, or set WOCHENEINKAUF_PRIVACY=off.
+      WOCHENEINKAUF_PRIVACY: ${WOCHENEINKAUF_PRIVACY:-}
+      WOCHENEINKAUF_OPERATOR: ${WOCHENEINKAUF_OPERATOR:-}
+      WOCHENEINKAUF_CONTACT: ${WOCHENEINKAUF_CONTACT:-}
+      # Path INSIDE the container, e.g. /config/privacy.md (see volumes).
+      WOCHENEINKAUF_PRIVACY_FILE: ${WOCHENEINKAUF_PRIVACY_FILE:-}
+      # Public URLs and path prefix.
+      WOCHENEINKAUF_API_PREFIX: ${WOCHENEINKAUF_API_PREFIX:-}
+      WOCHENEINKAUF_API_URL: ${WOCHENEINKAUF_API_URL:-}
+      WOCHENEINKAUF_SHARE_URL: ${WOCHENEINKAUF_SHARE_URL:-}
+      WOCHENEINKAUF_LONG_POLL_SECONDS: ${WOCHENEINKAUF_LONG_POLL_SECONDS:-}
+      # Deletion of inactive lists (0 disables a rule).
+      WOCHENEINKAUF_CLEANUP_INTERVAL_MINUTES: ${WOCHENEINKAUF_CLEANUP_INTERVAL_MINUTES:-}
+      WOCHENEINKAUF_CLEANUP_EMPTY_DAYS: ${WOCHENEINKAUF_CLEANUP_EMPTY_DAYS:-}
+      WOCHENEINKAUF_CLEANUP_IDLE_DAYS: ${WOCHENEINKAUF_CLEANUP_IDLE_DAYS:-}
+      # Photo library: remembered photos per list (0 = unlimited) and how
+      # long deleted photos stay for undo.
+      WOCHENEINKAUF_MAX_PERSISTENT_PHOTOS: ${WOCHENEINKAUF_MAX_PERSISTENT_PHOTOS:-}
+      WOCHENEINKAUF_PHOTO_GRACE_MINUTES: ${WOCHENEINKAUF_PHOTO_GRACE_MINUTES:-}
+      WOCHENEINKAUF_BUNDLE_DAYS: ${WOCHENEINKAUF_BUNDLE_DAYS:-}
+      WOCHENEINKAUF_RATE_BUNDLES_PER_HOUR: ${WOCHENEINKAUF_RATE_BUNDLES_PER_HOUR:-}
+      # Rate limits (0 = off).
+      WOCHENEINKAUF_RATE_CREATE_PER_HOUR: ${WOCHENEINKAUF_RATE_CREATE_PER_HOUR:-}
+      WOCHENEINKAUF_RATE_CREATE_PER_DAY: ${WOCHENEINKAUF_RATE_CREATE_PER_DAY:-}
+      WOCHENEINKAUF_RATE_WRITES_PER_MINUTE: ${WOCHENEINKAUF_RATE_WRITES_PER_MINUTE:-}
+      WOCHENEINKAUF_RATE_PHOTOS_PER_HOUR: ${WOCHENEINKAUF_RATE_PHOTOS_PER_HOUR:-}
+      WOCHENEINKAUF_RATE_NOT_FOUND_PER_MINUTE: ${WOCHENEINKAUF_RATE_NOT_FOUND_PER_MINUTE:-}
+      # uvicorn: proxies whose X-Forwarded-For is trusted (addresses or
+      # networks). Default: localhost + Docker's default address pool
+      # 172.16.0.0/12 - a proxy on the host reaches the published port from
+      # the bridge gateway (172.x). Adjust if your Docker networks use
+      # another range; otherwise every client shares the proxy's limits.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1,::1,172.16.0.0/12}
+    # The server runs as uid 65532 (not root): the data directory must
+    # belong to it - mkdir -p data && sudo chown 65532:65532 data
+    volumes:
+      - ./data:/data
+      # Own privacy text (then set WOCHENEINKAUF_PRIVACY_FILE=/config/privacy.md):
+      #- ./privacy.md:/config/privacy.md:ro
+    # Defense in depth on top of the unprivileged scratch image: the image
+    # files cannot be changed, no capabilities, no privilege escalation.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    networks:
+      - homelab
+    healthcheck:
+      # /healthz lives under WOCHENEINKAUF_API_PREFIX.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, urllib.request; p = os.environ.get('WOCHENEINKAUF_API_PREFIX', '').strip('/'); urllib.request.urlopen('http://127.0.0.1:8080/' + (p + '/' if p else '') + 'healthz', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+networks:
+  homelab:
+    external: true

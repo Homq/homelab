@@ -1,0 +1,44 @@
+services:
+  nextcloud-db:
+    image: mariadb:11
+    container_name: nextcloud-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - nextcloud-db:/var/lib/mysql
+    networks:
+      - homelab
+
+  nextcloud:
+    image: nextcloud:stable
+    container_name: nextcloud
+    restart: unless-stopped
+    depends_on:
+      - nextcloud-db
+    environment:
+      MYSQL_HOST: nextcloud-db
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      NEXTCLOUD_TRUSTED_DOMAINS: ${NEXTCLOUD_TRUSTED_DOMAINS}
+      OVERWRITEPROTOCOL: https
+      OVERWRITECLIURL: ${OVERWRITECLIURL}
+    volumes:
+      - nextcloud-core:/var/www/html
+      - /mnt/nextcloud-data:/var/www/html/data
+    networks:
+      - homelab
+
+volumes:
+  nextcloud-db:
+  nextcloud-core:
+
+networks:
+  homelab:
+    external: true
+
+# Future: add Collabora or OnlyOffice service here for in-browser document editing

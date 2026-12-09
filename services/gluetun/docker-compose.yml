@@ -1,0 +1,37 @@
+services:
+  gluetun:
+    image: qmcgaw/gluetun:v3.41
+    container_name: gluetun
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      - VPN_SERVICE_PROVIDER=protonvpn
+      - VPN_TYPE=wireguard
+      - WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY}
+      - WIREGUARD_ADDRESSES=10.2.0.2/32
+      - SERVER_COUNTRIES=Germany
+      - TZ=Europe/Berlin
+      - DOT=off
+      - DNS_PLAINTEXT_ADDRESS=${LAN_IP}
+      - FIREWALL_OUTBOUND_SUBNETS=${LAN_SUBNET}
+      - DNS_REBINDING_PROTECTION_EXEMPT_HOSTNAMES=pihole.${DOMAIN},portainer.${DOMAIN},vaultwarden.${DOMAIN},storage.${DOMAIN},einkauf.${DOMAIN}
+    restart: unless-stopped
+
+  tailscale-exit:
+    image: tailscale/tailscale:latest
+    container_name: proton-exit
+    network_mode: "service:gluetun"
+    volumes:
+      - ./tailscale-state:/var/lib/tailscale
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY}
+      - TS_HOSTNAME=proton-exit
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_EXTRA_ARGS=--advertise-exit-node
+      - TS_USERSPACE=true
+      - TS_ACCEPT_DNS=false
+    depends_on:
+      - gluetun
+    restart: unless-stopped

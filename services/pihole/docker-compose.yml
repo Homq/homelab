@@ -1,0 +1,36 @@
+services:
+  unbound:
+    image: mvance/unbound:latest
+    container_name: unbound
+    restart: always
+    volumes:
+      - ./unbound.conf.d/performance.conf:/opt/unbound/etc/unbound/unbound.conf.d/performance.conf:ro
+      - ./unbound.conf.d/forward-records.conf:/opt/unbound/etc/unbound/forward-records.conf:ro
+    networks:
+      dns_net:
+        ipv4_address: 172.20.0.2
+  pihole:
+    image: pihole/pihole:latest
+    container_name: pihole
+    restart: always
+    environment:
+      TZ: Europe/Berlin
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "8080:80/tcp"
+    dns:
+      - 172.20.0.2
+    volumes:
+      - ./etc-pihole:/etc/pihole
+      - ./etc-dnsmasq.d:/etc/dnsmasq.d
+    networks:
+      dns_net:
+        ipv4_address: 172.20.0.3
+    depends_on:
+      - unbound
+networks:
+  dns_net:
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
