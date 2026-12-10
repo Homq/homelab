@@ -66,7 +66,7 @@ flowchart LR
 
 ```
 services/
-├── forgejo/
+├── forgejo/        (in progress)
 ├── gluetun/
 ├── nextcloud/
 ├── nginx-proxy-manager/
